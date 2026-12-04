@@ -5,6 +5,8 @@ package org.meizu.awlight.utils;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.meizu.awlight.R;
+
 import java.io.File;
 import java.util.Collections;
 import java.util.HashSet;
@@ -227,7 +229,14 @@ public final class LightPreferences {
         try {
             File path = mStorage.getSharedPreferencesPath(NAME);
             boolean existed = path.exists() || new File(path.getPath() + ".bak").exists();
-            return decode(preferences().getAll(), existed);
+            Loaded loaded = decode(preferences().getAll(), existed);
+            if (loaded.values.manualEffect == 67
+                    && !mStorage.getResources().getBoolean(R.bool.config_segmented_ring)) {
+                Values.Builder builder = loaded.values.buildUpon();
+                builder.manualEffect = 32;
+                return new Loaded(builder.build(), loaded.valid);
+            }
+            return loaded;
         } catch (RuntimeException error) {
             return invalid();
         }

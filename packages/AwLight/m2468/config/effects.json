@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "pixelCount": 1,
+  "gamma": [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22,
+    24, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 57, 61, 65, 69, 73,
+    77, 81, 85, 89, 94, 99, 104, 109, 114, 119, 124, 129, 134, 140, 146, 152,
+    158, 164, 170, 176, 182, 188, 195, 202, 209, 216, 223, 230, 237, 244, 251, 255
+  ],
+  "musicPalettes": [[[96, 160, 0]], [[128, 32, 0]], [[48, 0, 255]], [[0, 255, 16]], [[0, 64, 0]], [[96, 255, 0]]],
+  "hardwarePresets": [
+    {"rgb": [255, 255, 255], "effect": 6, "solidColor": [32, 255, 32]},
+    {"rgb": [127, 0, 0], "effect": 7, "solidColor": [96, 0, 0]},
+    {"rgb": [255, 31, 0], "effect": 10, "solidColor": [160, 96, 0]},
+    {"rgb": [255, 127, 0], "effect": 11, "solidColor": [144, 255, 0]},
+    {"rgb": [127, 0, 31], "effect": 12, "solidColor": [160, 80, 160]},
+    {"rgb": [31, 63, 0], "effect": 13, "solidColor": [32, 255, 0]},
+    {"rgb": [0, 127, 0], "effect": 8, "solidColor": [0, 64, 0]},
+    {"rgb": [63, 255, 255], "effect": 14, "solidColor": [0, 255, 16]},
+    {"rgb": [0, 127, 255], "effect": 9, "solidColor": [0, 160, 160]},
+    {"rgb": [127, 0, 127], "effect": 15, "solidColor": [48, 0, 255]}
+  ],
+  "effects": [
+    {
+      "id": 30,
+      "next": 0,
+      "duration": 0,
+      "model": 1,
+      "config": {
+        "direction": 1,
+        "repeat": 0,
+        "stepMs": 66,
+        "palette": [
+          [0, 85, 170],
+          [0, 85, 85],
+          [0, 85, 34],
+          [0, 85, 17],
+          [0, 85, 0],
+          [0, 68, 0],
+          [0, 68, 0],
+          [0, 68, 0],
+          [0, 68, 0],
+          [0, 68, 17],
+          [0, 136, 17],
+          [0, 255, 17]
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [
+              [400, 60, 60, 255, 0, 0],
+              [400, 60, 60, 255, 17, 0],
+              [400, 60, 60, 255, 119, 0],
+              [400, 60, 60, 0, 119, 0],
+              [400, 60, 60, 0, 0, 255],
+              [400, 60, 60, 0, 119, 255],
+              [400, 60, 60, 255, 0, 255]
+            ]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 34,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [[500, 60, 60, 0, 119, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 35,
+      "next": 0,
+      "duration": 500,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 1,
+            "leds": [0],
+            "steps": [[500, 0, 60, 0, 119, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 36,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [[200, 60, 60, 0, 119, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 37,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [
+              [500, 0, 60, 0, 119, 0],
+              [800, 60, 60, 0, 119, 0],
+              [500, 60, 0, 0, 119, 0],
+              [800, 0, 0, 0, 119, 0]
+            ]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 38,
+      "next": 0,
+      "duration": 0,
+      "model": 1,
+      "config": {
+        "direction": 1,
+        "repeat": 0,
+        "stepMs": 5000,
+        "palette": [[112, 0, 0]]
+      }
+    },
+    {
+      "id": 41,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [[1000, 0, 60, 0, 0, 255], [1000, 60, 0, 0, 0, 255], [500, 0, 0, 0, 0, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 42,
+      "next": 0,
+      "duration": 0,
+      "model": 0,
+      "config": {}
+    },
+    {
+      "id": 47,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [[200, 60, 60, 255, 0, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 48,
+      "next": 0,
+      "duration": 600,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 1,
+            "leds": [0],
+            "steps": [[600, 60, 0, 0, 119, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 49,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [[20, 60, 60, 255, 255, 255]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 50,
+      "next": 0,
+      "duration": 0,
+      "model": 1,
+      "config": {
+        "direction": 1,
+        "repeat": 0,
+        "stepMs": 5000,
+        "palette": [[255, 255, 255]]
+      }
+    },
+    {
+      "id": 64,
+      "next": 0,
+      "duration": 0,
+      "model": 1,
+      "config": {
+        "direction": 1,
+        "repeat": 0,
+        "stepMs": 5000,
+        "palette": [[255, 255, 255]]
+      }
+    },
+    {
+      "id": 65,
+      "next": 0,
+      "duration": 0,
+      "model": 4,
+      "config": {
+        "groups": [
+          {
+            "repeat": 0,
+            "leds": [0],
+            "steps": [[1000, 0, 60, 0, 0, 255], [1000, 60, 0, 0, 0, 255], [500, 0, 0, 0, 0, 0]]
+          }
+        ],
+        "base": null
+      }
+    },
+    {
+      "id": 66,
+      "next": 0,
+      "duration": 0,
+      "model": 0,
+      "config": {}
+    }
+  ]
+}

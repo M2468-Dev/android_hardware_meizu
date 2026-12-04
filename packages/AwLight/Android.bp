@@ -16,20 +16,32 @@ android_app {
         "androidx-constraintlayout_constraintlayout",
         "lottie",
     ],
-    asset_dirs: ["meizu21Pro/assets"],
+    asset_dirs: ["assets"] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["m2468/assets"],
+        default: ["meizu21Pro/assets"],
+    }),
+    resource_dirs: ["res"] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["m2468/res"],
+        default: ["meizu21Pro/res"],
+    }),
     required: [
         "android.hardware.light-service.meizu",
         "aw_light_effects",
-        "aw_light_firmware",
         "whitelist_org.meizu.awlight.xml",
         "privapp-permissions-org.meizu.awlight.xml",
-    ],
+    ] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: [],
+        default: ["aw_light_firmware"],
+    }),
 }
 
 prebuilt_etc {
     name: "aw_light_effects",
     vendor: true,
-    src: "meizu21Pro/config/effects.json",
+    src: select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: "m2468/config/effects.json",
+        default: "meizu21Pro/config/effects.json",
+    }),
     filename: "effects.json",
     relative_install_path: "meizu-lights",
 }

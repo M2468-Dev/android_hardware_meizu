@@ -13,7 +13,6 @@
     <string name="mode_flicker">Breathe regularly</string>
     <string name="mode_with_music">Sync with Music</string>
     <string name="notification_light_effect">Notification Light Effect</string>
-    <string name="charging_light_effect_tip">Light effect displays battery charge level during charging</string>
     <string name="notification_light_effect_tip">Light effect reminder when notifications arrive</string>
     <string name="volume_adjust_light_effect">Volume Adjustment Light Effect</string>
     <string name="volume_adjust_light_effect_tip">Light effect displays volume adjustment progress</string>

@@ -45,6 +45,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
 
 import org.meizu.awlight.AwLightTileService;
+import org.meizu.awlight.R;
 import org.meizu.awlight.utils.LightPreferences;
 
 import vendor.meizu.hardware.aw_light.IAwLight;
@@ -301,6 +302,7 @@ public final class AwLightController {
     }
 
     private final Context mContext;
+    private final boolean mSegmentedRing;
     private final Handler mHandler;
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final PowerManager mPower;
@@ -407,6 +409,7 @@ public final class AwLightController {
 
     public AwLightController(Context context) {
         mContext = context;
+        mSegmentedRing = context.getResources().getBoolean(R.bool.config_segmented_ring);
         mPower = context.getSystemService(PowerManager.class);
         mUsers = context.getSystemService(UserManager.class);
         mKeyguard = context.getSystemService(KeyguardManager.class);
@@ -462,10 +465,12 @@ public final class AwLightController {
                 mHandler.post(mReconcileAssistant);
             });
             mAssistant.refresh();
-            mCamera = new CameraLightSession(mHandler,
-                    () -> mHandler.post(() -> reconcile(true)));
-            mReverse = new ReverseChargingMonitor(mContext, mHandler,
-                    state -> mHandler.post(() -> reverseChanged(state)));
+            if (mSegmentedRing) {
+                mCamera = new CameraLightSession(mHandler,
+                        () -> mHandler.post(() -> reconcile(true)));
+                mReverse = new ReverseChargingMonitor(mContext, mHandler,
+                        state -> mHandler.post(() -> reverseChanged(state)));
+            }
             if (mSensors != null) {
                 try {
                     mPostureSensor = mSensors.getDefaultSensor(SENSOR_POSTURE, true);
@@ -716,7 +721,7 @@ public final class AwLightController {
     }
 
     public void setManualEffect(int effect) {
-        if (!LightPreferences.isManualEffect(effect)) return;
+        if (!LightPreferences.isManualEffect(effect) || (!mSegmentedRing && effect == 67)) return;
         editPreferences(v -> v.manualEffect = effect);
     }
 
@@ -816,9 +821,10 @@ public final class AwLightController {
     public void startPreview(int effect, int color, int letter, int progress) {
         if (!LightPreferences.isColor(color) || progress < 0 || progress > 100) return;
         boolean hardware = effect == 42 || effect == 66;
-        boolean supported = LightPreferences.isManualEffect(effect) || hardware
+        boolean supported = effect == 47 || effect == 32 || hardware
                 || (effect >= 34 && effect <= 37) || effect == 48
-                || (effect >= 51 && effect <= 56) || effect == 62 || effect == 69;
+                || (mSegmentedRing && (effect == 67 || (effect >= 51 && effect <= 56)
+                        || effect == 62 || effect == 69));
         if (!supported || (hardware && !LightPreferences.isNotificationColor(color))) return;
         if (effect == 62 && !((letter >= 'A' && letter <= 'Z')
                 || (letter >= 'a' && letter <= 'z'))) return;

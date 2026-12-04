@@ -1,0 +1,4 @@
+<resources>
+    <bool name="config_segmented_ring">false</bool>
+    <string name="charging_light_effect_tip">The light shows charging status</string>
+</resources>

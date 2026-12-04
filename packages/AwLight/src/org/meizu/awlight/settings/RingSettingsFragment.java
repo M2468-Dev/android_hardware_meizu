@@ -202,6 +202,11 @@ public final class RingSettingsFragment extends SettingsBasePreferenceFragment {
         mFireworks = action(specials, "fireworks", R.string.fireworks, () -> preview(56, 0));
         mWeather = action(specials, "weather", R.string.weather_effect, this::chooseWeather);
         mLetter = action(specials, "letter", R.string.letter_effect, this::chooseLetter);
+        boolean segmented = getResources().getBoolean(R.bool.config_segmented_ring);
+        mLetter.setVisible(segmented);
+        mWeather.setVisible(segmented);
+        mFireworks.setVisible(segmented);
+        mReverseCharging.setVisible(segmented);
         render(mController.getSnapshot());
     }
 

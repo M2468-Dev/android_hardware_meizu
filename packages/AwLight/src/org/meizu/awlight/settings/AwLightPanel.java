@@ -56,7 +56,7 @@ public final class AwLightPanel {
     private final MaterialSwitch mRing;
     private final Slider mBrightness;
     private final MaterialButtonToggleGroup mPatterns;
-    private final MaterialButton[] mPatternButtons = new MaterialButton[3];
+    private final MaterialButton[] mPatternButtons;
     private final GridLayout mColors;
     private final LightColorChip[] mColorChips = new LightColorChip[LightColorChip.COUNT];
     private final int mSurface;
@@ -73,6 +73,8 @@ public final class AwLightPanel {
     public AwLightPanel(Activity activity, AwLightController controller) {
         mActivity = activity;
         mController = controller;
+        boolean segmented = activity.getResources().getBoolean(R.bool.config_segmented_ring);
+        mPatternButtons = new MaterialButton[segmented ? MODE_NAMES.length : 2];
         mSurface = activity.getColor(com.android.internal.R.color.materialColorSurfaceBright);
         mOnSurface = themeColor(com.google.android.material.R.attr.colorOnSurface, Color.BLACK);
         mPercent = NumberFormat.getPercentInstance(

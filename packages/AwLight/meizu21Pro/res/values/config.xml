@@ -1,0 +1,4 @@
+<resources>
+    <bool name="config_segmented_ring">true</bool>
+    <string name="charging_light_effect_tip">Light effect displays battery charge level during charging</string>
+</resources>
