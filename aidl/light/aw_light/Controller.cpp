@@ -58,7 +58,7 @@ struct Controller::Impl {
     };
 
     std::shared_ptr<const Catalog> catalog;
-    std::unique_ptr<Aw20072> backend;
+    std::unique_ptr<Backend> backend;
     WakeHook wake;
     ChangeCallback onChanged;
     AwLight engine;
@@ -78,7 +78,7 @@ struct Controller::Impl {
     std::optional<Active> active;
     std::thread worker;
 
-    Impl(std::shared_ptr<const Catalog> source, std::unique_ptr<Aw20072> device, WakeHook wakeHook,
+    Impl(std::shared_ptr<const Catalog> source, std::unique_ptr<Backend> device, WakeHook wakeHook,
          ChangeCallback callback)
         : catalog(std::move(source)),
           backend(std::move(device)),
@@ -417,7 +417,7 @@ struct Controller::Impl {
     }
 };
 
-Controller::Controller(std::shared_ptr<const Catalog> catalog, std::unique_ptr<Aw20072> backend,
+Controller::Controller(std::shared_ptr<const Catalog> catalog, std::unique_ptr<Backend> backend,
                        WakeHook wake, ChangeCallback onChanged)
     : mImpl(std::make_unique<Impl>(std::move(catalog), std::move(backend), std::move(wake),
                                    std::move(onChanged))) {

@@ -25,14 +25,13 @@ using ::aidl::android::system::suspend::WakeLockType;
 AwLightService::AwLightService(std::shared_ptr<const Catalog> catalog)
     : mDeathRecipient(AIBinder_DeathRecipient_new(died)) {
     AIBinder_DeathRecipient_setOnUnlinked(mDeathRecipient.get(), unlinked);
+    auto backend = Backend::create(catalog);
     if (catalog) {
-        auto backend = std::make_unique<Aw20072>(catalog);
         mController = std::make_unique<Controller>(
                 catalog, std::move(backend), [this](bool awake) { return setAwake(awake); },
                 [this](const Controller::State& state) { changed(state); });
     } else {
-        Aw20072 backend(nullptr);
-        backend.stop();
+        backend->stop();
     }
 }
 

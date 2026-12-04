@@ -81,7 +81,7 @@ bool groups(const Json::Value& value, std::vector<Group>* result) {
 
 bool config(const Json::Value& value, Effect* effect) {
     if (!value.isObject()) return false;
-    if (effect->model == 0) return effect->id == 66;
+    if (effect->model == 0) return effect->id == 42 || effect->id == 66;
     if (effect->model == 1) {
         if (!number(value["direction"], 2) || value["direction"].asUInt() == 0 ||
             !number(value["repeat"], 255) || !number(value["stepMs"], 65535) ||
@@ -176,39 +176,52 @@ std::shared_ptr<const Catalog> Catalog::load(const std::string& path, std::strin
         return fail("Invalid effects document");
     }
     auto result = std::shared_ptr<Catalog>(new Catalog);
+    if (root.isMember("pixelCount")) {
+        if (!number(root["pixelCount"], 16)) return fail("Invalid pixel count");
+        result->mPixelCount = root["pixelCount"].asUInt();
+        if (result->mPixelCount != 1 && result->mPixelCount != 16)
+            return fail("Invalid pixel count");
+    }
     if (!bytes(root["gamma"], &result->mGamma) || result->mGamma.front() != 0 ||
         result->mGamma.back() != 255 ||
         std::adjacent_find(result->mGamma.begin(), result->mGamma.end(),
-                           std::greater_equal<uint8_t>()) != result->mGamma.end() ||
-        !bytes(root["frameMap"], &result->mFrameMap, 95))
-        return fail("Invalid lookup tables");
-    std::set<uint8_t> seen;
-    for (size_t i = 0; i < result->mFrameMap.size(); ++i) {
-        auto target = result->mFrameMap[i];
-        if ((target & 1) != (i & 1) || !seen.insert(target).second) {
-            return fail("Invalid frame permutation");
-        }
-    }
-    if (!array(root["letters"], 26, 26) || !array(root["musicPalettes"], 6, 6) ||
-        !array(root["hardwarePresets"], 10, 10) || !array(root["effects"], 1, 128)) {
-        return fail("Invalid catalog sizes");
-    }
-    for (Json::ArrayIndex i = 0; i < 26; ++i) {
-        if (!bytes(root["letters"][i], &result->mLetters[i], 15)) return fail("Invalid letter");
-    }
-    for (Json::ArrayIndex i = 0; i < 6; ++i) {
-        if (!array(root["musicPalettes"][i], 16, 16)) return fail("Invalid music palette");
-        for (Json::ArrayIndex j = 0; j < 16; ++j) {
-            if (!bytes(root["musicPalettes"][i][j], &result->mMusicPalettes[i][j])) {
-                return fail("Invalid music color");
+                           std::greater_equal<uint8_t>()) != result->mGamma.end())
+        return fail("Invalid gamma table");
+    if (result->mPixelCount == 16) {
+        if (!bytes(root["frameMap"], &result->mFrameMap, 95)) return fail("Invalid frame map");
+        std::set<uint8_t> seen;
+        for (size_t i = 0; i < result->mFrameMap.size(); ++i) {
+            auto target = result->mFrameMap[i];
+            if ((target & 1) != (i & 1) || !seen.insert(target).second) {
+                return fail("Invalid frame permutation");
             }
         }
+        if (!array(root["letters"], 26, 26)) return fail("Invalid letter table");
+        for (Json::ArrayIndex i = 0; i < 26; ++i) {
+            if (!bytes(root["letters"][i], &result->mLetters[i], 15)) return fail("Invalid letter");
+        }
+    }
+    if (!array(root["musicPalettes"], 6, 6)) return fail("Invalid music palettes");
+    for (Json::ArrayIndex i = 0; i < 6; ++i) {
+        if (!array(root["musicPalettes"][i], result->mPixelCount, result->mPixelCount))
+            return fail("Invalid music palette");
+        for (Json::ArrayIndex j = 0; j < result->mPixelCount; ++j) {
+            if (!bytes(root["musicPalettes"][i][j], &result->mMusicPalettes[i][j]))
+                return fail("Invalid music color");
+        }
+    }
+    if (!array(root["hardwarePresets"], 10, 10) || !array(root["effects"], 1, 128)) {
+        return fail("Invalid catalog sizes");
     }
     for (const auto& preset : root["hardwarePresets"]) {
         Color color;
         if (!preset.isObject() || !bytes(preset["rgb"], &color) || !number(preset["effect"], 15) ||
-            preset["effect"].asUInt() < 6 ||
-            !result->mHardwarePresets.emplace(color, preset["effect"].asUInt()).second) {
+            preset["effect"].asUInt() < 6) {
+            return fail("Invalid hardware preset");
+        }
+        Preset entry{preset["effect"].asInt(), color};
+        if ((preset.isMember("solidColor") && !bytes(preset["solidColor"], &entry.solidColor)) ||
+            !result->mHardwarePresets.emplace(color, entry).second) {
             return fail("Invalid hardware preset");
         }
     }
@@ -249,7 +262,7 @@ const Effect* Catalog::find(int id) const {
 
 int Catalog::hardwarePreset(const Color& color) const {
     auto it = mHardwarePresets.find(color);
-    return it == mHardwarePresets.end() ? -1 : it->second;
+    return it == mHardwarePresets.end() ? -1 : it->second.effect;
 }
 
 uint8_t Catalog::interpolate(uint32_t samples, uint32_t tick, uint8_t start, uint8_t end) const {
@@ -341,7 +354,9 @@ void AwLight::stop() {
 }
 
 bool AwLight::isHeld() const {
-    return hardware(mEffect->id) || mEffect->id == 47 || mEffect->id == 62;
+    return hardware(mEffect->id) || mEffect->id == 47 || mEffect->id == 62 ||
+           (mCatalog->mPixelCount == 1 &&
+            (mEffect->id == 34 || mEffect->id == 36 || mEffect->id == 49));
 }
 
 bool AwLight::advanceGroups() {
@@ -501,7 +516,7 @@ void AwLight::renderColors() {
 }
 
 void AwLight::updateMusicPalette() {
-    if (mMusicCounter <= 1000) {
+    if (mMusicCounter <= (mCatalog->mPixelCount == 1 ? 100u : 1000u)) {
         ++mMusicCounter;
     } else {
         mMusicCounter = 0;
@@ -517,7 +532,7 @@ void AwLight::updateMusicPalette() {
     if (!mMusicCounter || mMusicCounter % 2) return;
     const auto& source = mCatalog->mMusicPalettes[(mMusicPhase + 5) % 6];
     const auto& target = mCatalog->mMusicPalettes[mMusicPhase];
-    for (size_t i = 0; i < 16; ++i) {
+    for (size_t i = 0; i < mCatalog->mPixelCount; ++i) {
         for (size_t c = 0; c < 3; ++c) {
             int delta = static_cast<int>(target[i][c]) - source[i][c];
             int sign = delta > 0 ? 1 : -1;
@@ -559,7 +574,7 @@ void AwLight::renderColorful() {
         if (mEffect->id == 50 || mEffect->id == 64) return mOptions.color;
         return mEffect->palette[index];
     };
-    for (size_t i = 0; i < 16; ++i) {
+    for (size_t i = 0; i < mCatalog->mPixelCount; ++i) {
         if (i >= count) {
             mFrame[i].brightness = 0;
             continue;
@@ -597,22 +612,26 @@ bool AwLight::next(Output* output) {
         output->hardwarePreset = mCatalog->hardwarePreset(mOptions.color);
         return true;
     }
-    if (mEffect->id == 47 || mEffect->id == 62) {
-        for (auto& pixel : mFrame) pixel = {mOptions.color, 0};
-        if (mEffect->id == 47) {
-            for (auto& pixel : mFrame) pixel.brightness = 60;
-        } else {
-            unsigned char letter = mOptions.letter;
-            if (letter >= 'a' && letter <= 'z') letter -= 'a' - 'A';
-            if (letter >= 'A' && letter <= 'Z') {
-                for (auto led : mCatalog->mLetters[letter - 'A']) mFrame[led].brightness = 60;
-            }
+    if (mEffect->id == 47) {
+        auto preset = mCatalog->mHardwarePresets.find(mOptions.color);
+        const Color& color = preset == mCatalog->mHardwarePresets.end() ? mOptions.color
+                                                                        : preset->second.solidColor;
+        mFrame.fill({color, 60});
+    } else if (mEffect->id == 62) {
+        mFrame.fill({mOptions.color, 0});
+        unsigned char letter = mOptions.letter;
+        if (letter >= 'a' && letter <= 'z') letter -= 'a' - 'A';
+        if (letter >= 'A' && letter <= 'Z') {
+            for (auto led : mCatalog->mLetters[letter - 'A']) mFrame[led].brightness = 60;
         }
     } else if (mEffect->model == 1) {
         renderColorful();
     } else {
         if (mEffect->model == 8) renderColors();
         renderGroups();
+    }
+    if (mCatalog->mPixelCount == 1 && mEffect->id == 49) {
+        mFrame[0].brightness = 60 * mOptions.progress / 18;
     }
     output->type = Output::Type::Frame;
     output->frame = mFrame;

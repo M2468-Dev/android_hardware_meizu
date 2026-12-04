@@ -8,7 +8,10 @@ cc_binary {
     name: "android.hardware.light-service.meizu",
     vendor: true,
     relative_install_path: "hw",
-    init_rc: ["android.hardware.light-service.meizu.rc"],
+    init_rc: select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["android.hardware.light-service.meizu-aw2016.rc"],
+        default: ["android.hardware.light-service.meizu.rc"],
+    }),
     vintf_fragments: ["android.hardware.light-service.meizu.xml"],
     cflags: [
         "-Wall",

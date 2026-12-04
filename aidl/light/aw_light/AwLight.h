@@ -61,11 +61,16 @@ class Catalog {
 
   private:
     friend class AwLight;
+    size_t mPixelCount = 16;
     std::array<uint8_t, 64> mGamma{};
     std::array<uint8_t, 96> mFrameMap{};
     std::array<std::array<uint8_t, 2>, 26> mLetters{};
     std::array<std::array<Color, 16>, 6> mMusicPalettes{};
-    std::map<Color, int> mHardwarePresets;
+    struct Preset {
+        int effect;
+        Color solidColor;
+    };
+    std::map<Color, Preset> mHardwarePresets;
     std::map<int, Effect> mEffects;
 };
 

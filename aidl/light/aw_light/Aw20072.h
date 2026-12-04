@@ -5,19 +5,19 @@
 
 #pragma once
 
-#include "AwLight.h"
+#include "Backend.h"
 
 namespace meizu::aw_light {
 
-class Aw20072 {
+class Aw20072 final : public Backend {
   public:
     explicit Aw20072(std::shared_ptr<const Catalog> catalog,
                      std::string path = "/sys/class/leds/aw20072_led");
-    ~Aw20072();
+    ~Aw20072() override;
     Aw20072(const Aw20072&) = delete;
     Aw20072& operator=(const Aw20072&) = delete;
-    bool apply(const Output& output);
-    bool stop();
+    bool apply(const Output& output) override;
+    bool stop() override;
 
   private:
     bool pattern(int effect);

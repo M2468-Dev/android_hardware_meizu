@@ -5,10 +5,12 @@ cc_library_static {
     vendor: true,
     srcs: [
         "AwLight.cpp",
-        "Aw20072.cpp",
         "Controller.cpp",
         "AwLightService.cpp",
-    ],
+    ] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["Aw2016.cpp"],
+        default: ["Aw20072.cpp"],
+    }),
     export_include_dirs: ["."],
     shared_libs: [
         "libjsoncpp",

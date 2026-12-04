@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include "Aw20072.h"
+#include "Backend.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +34,7 @@ class Controller {
     // Callbacks may submit/cancel, but must not block or destroy the controller.
     using ChangeCallback = std::function<void(const State&)>;
 
-    Controller(std::shared_ptr<const Catalog> catalog, std::unique_ptr<Aw20072> backend,
+    Controller(std::shared_ptr<const Catalog> catalog, std::unique_ptr<Backend> backend,
                WakeHook wake, ChangeCallback onChanged = {});
     ~Controller();
     Controller(const Controller&) = delete;

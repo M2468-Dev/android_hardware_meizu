@@ -11,6 +11,10 @@
 
 namespace meizu::aw_light {
 
+std::unique_ptr<Backend> Backend::create(std::shared_ptr<const Catalog> catalog) {
+    return std::make_unique<Aw20072>(std::move(catalog));
+}
+
 Aw20072::Aw20072(std::shared_ptr<const Catalog> catalog, std::string path)
     : mCatalog(std::move(catalog)), mPath(std::move(path)) {}
 
