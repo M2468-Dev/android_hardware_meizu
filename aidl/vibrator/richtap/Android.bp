@@ -5,6 +5,10 @@
 
 cc_binary {
     name: "android.hardware.vibrator.service.meizu-richtap",
+    enabled: select(soong_config_variable("meizu_richtap", "vibrator_library"), {
+        any: true,
+        default: false,
+    }),
     vendor: true,
     cflags: [
         "-Wall",
@@ -25,12 +29,14 @@ cc_binary {
     ],
     shared_libs: [
         "android.hardware.vibrator-V2-ndk",
-        "//vendor/meizu/meizu21Pro:libaacvibrator",
         "libbase",
         "libbinder_ndk",
         "liblog",
         "vendor.aac.hardware.richtap.vibrator-V1-ndk",
-    ],
+    ] + select(soong_config_variable("meizu_richtap", "vibrator_library"), {
+        any @ library: [library],
+        default: [],
+    }),
 }
 
 java_library {
