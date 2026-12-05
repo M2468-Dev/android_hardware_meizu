@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="ambient_display_screen_title">微光螢幕</string>
+    <string name="always_on_display">一律開啟</string>
+    <string name="aod_brightness">螢幕恆亮亮度</string>
+    <string name="brightness_low">低亮度</string>
+    <string name="brightness_high">高亮度</string>
+    <string name="brightness_save_failed">無法儲存螢幕恆亮亮度設定</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="ambient_display_screen_title">氛围屏保</string>
+    <string name="always_on_display">始终开启</string>
+    <string name="aod_brightness">始终亮屏</string>
+    <string name="brightness_low">低亮度</string>
+    <string name="brightness_high">高亮度</string>
+    <string name="brightness_save_failed">无法保存息屏亮度设置</string>
+</resources>
