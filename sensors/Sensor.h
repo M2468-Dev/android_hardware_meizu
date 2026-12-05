@@ -7,6 +7,7 @@
 #pragma once
 
 #include <android/hardware/sensors/2.1/types.h>
+#include <linux/input.h>
 
 #include <atomic>
 #include <condition_variable>
@@ -49,7 +50,9 @@ class TapSensor {
     void resetFodTap();
     void resetFodTapLocked();
     bool reopenInputDevice();
-    bool readInputEvents();
+    bool readInputEvents(Event* trigger = nullptr);
+    void syncUdfpsAxes();
+    bool processUdfpsEvent(const input_event& event, Event* trigger);
     void run();
     void wakeThread();
 
@@ -70,6 +73,9 @@ class TapSensor {
     int64_t mFodDownTimeUs = 0;
     int64_t mFodTapTimeUs = 0;
     bool mInputSyncDropped = false;
+    int mSlot = 0;
+    int mUdfpsX = -1;
+    int mUdfpsY = -1;
     OperationMode mMode = OperationMode::NORMAL;
 };
 

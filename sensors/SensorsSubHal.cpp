@@ -31,6 +31,12 @@ SensorsSubHal::SensorsSubHal() {
     mSensors.emplace(1, std::make_unique<TapSensor>(1, this, "Meizu Double Tap Sensor",
                                                     "org.lineageos.sensor.double_tap",
                                                     kDoubleTapPath, KEY_NEXT_FAVORITE));
+#ifdef MEIZU_M2468_UDFPS
+    // The fingerprint HAL owns fod_en for the lifetime of its operation.
+    mSensors.emplace(2, std::make_unique<TapSensor>(2, this, "Meizu UDFPS Press Sensor",
+                                                    "org.lineageos.sensor.udfps",
+                                                    "", KEY_PAUSE_RECORD));
+#endif
 }
 
 Return<void> SensorsSubHal::getSensorsList_2_1(ISensors::getSensorsList_2_1_cb callback) {

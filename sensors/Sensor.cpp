@@ -30,6 +30,13 @@ constexpr int32_t kSensorType = static_cast<int32_t>(SensorType::DEVICE_PRIVATE_
 constexpr int64_t kFodTapMaxTimeUs = 250000;
 constexpr int64_t kFodDoubleTapMinTimeUs = 40000;
 constexpr int64_t kFodDoubleTapMaxTimeUs = 400000;
+// M2468 Goodix reports ten coordinate units per native display pixel.
+constexpr float kM2468UnitsPerPixel = 10.0f;
+
+int readSlotZeroAxis(int fd, int axis) {
+    int32_t request[2] = {axis, 0};
+    return ioctl(fd, EVIOCGMTSLOTS(sizeof(request)), request) == 0 ? request[1] : -1;
+}
 
 int openInputDevice() {
     for (int index = 0; index < 64; index++) {
@@ -106,8 +113,8 @@ TapSensor::TapSensor(int32_t sensorHandle, ISensorsEventCallback* callback, cons
     mSensorInfo.version = 1;
     mSensorInfo.type = static_cast<SensorType>(kSensorType + sensorHandle);
     mSensorInfo.typeAsString = type;
-    mSensorInfo.maxRange = 1.0f;
-    mSensorInfo.resolution = 1.0f;
+    mSensorInfo.maxRange = eventCode == KEY_PAUSE_RECORD ? 2780.0f : 1.0f;
+    mSensorInfo.resolution = eventCode == KEY_PAUSE_RECORD ? 1.0f / kM2468UnitsPerPixel : 1.0f;
     mSensorInfo.power = 0.0f;
     mSensorInfo.minDelay = -1;
     mSensorInfo.maxDelay = 0;
@@ -123,6 +130,7 @@ TapSensor::TapSensor(int32_t sensorHandle, ISensorsEventCallback* callback, cons
     }
 
     mInputFd = openInputDevice();
+    syncUdfpsAxes();
     mThread = std::thread(&TapSensor::run, this);
 }
 
@@ -210,6 +218,9 @@ void TapSensor::setOperationMode(OperationMode mode) {
 }
 
 bool TapSensor::updateGestureEnabled(bool enable) {
+    if (mGesturePath.empty()) {
+        return true;
+    }
     bool current;
     if (!readGestureEnabled(mGesturePath.c_str(), &current)) {
         return false;
@@ -231,7 +242,6 @@ void TapSensor::resetFodTapLocked() {
     mFodPressed = false;
     mFodDownTimeUs = 0;
     mFodTapTimeUs = 0;
-    mInputSyncDropped = false;
 }
 
 bool TapSensor::reopenInputDevice() {
@@ -241,11 +251,38 @@ bool TapSensor::reopenInputDevice() {
         mInputFd = -1;
     }
     mInputFd = openInputDevice();
+    mInputSyncDropped = false;
+    syncUdfpsAxes();
     resetFodTapLocked();
     return mInputFd >= 0;
 }
 
-bool TapSensor::readInputEvents() {
+void TapSensor::syncUdfpsAxes() {
+    if (mEventCode != KEY_PAUSE_RECORD || mInputFd < 0) return;
+    input_absinfo slot{};
+    mSlot = ioctl(mInputFd, EVIOCGABS(ABS_MT_SLOT), &slot) == 0 ? slot.value : 0;
+    mUdfpsX = readSlotZeroAxis(mInputFd, ABS_MT_POSITION_X);
+    mUdfpsY = readSlotZeroAxis(mInputFd, ABS_MT_POSITION_Y);
+}
+
+bool TapSensor::processUdfpsEvent(const input_event& event, Event* trigger) {
+    // FOD uses slot zero. Evdev can omit unchanged axes even across contacts.
+    if (event.type == EV_ABS) {
+        if (event.code == ABS_MT_SLOT) mSlot = event.value;
+        if (mSlot == 0 && event.code == ABS_MT_POSITION_X) mUdfpsX = event.value;
+        if (mSlot == 0 && event.code == ABS_MT_POSITION_Y) mUdfpsY = event.value;
+    }
+    if (!trigger || event.type != EV_KEY || event.code != KEY_PAUSE_RECORD ||
+        event.value != 1 || mUdfpsX < 0 || mUdfpsY < 0) {
+        return false;
+    }
+    trigger->u.data[0] = mUdfpsX / kM2468UnitsPerPixel;
+    trigger->u.data[1] = mUdfpsY / kM2468UnitsPerPixel;
+    // Goodix supplies coverage, not contact diameters. Leave major/minor at zero.
+    return true;
+}
+
+bool TapSensor::readInputEvents(Event* trigger) {
     std::lock_guard<std::mutex> lock(mInputMutex);
     if (mInputFd < 0) {
         return false;
@@ -277,11 +314,19 @@ bool TapSensor::readInputEvents() {
                     resetFodTapLocked();
                     mInputSyncDropped = true;
                 } else if (event.code == SYN_REPORT && mInputSyncDropped) {
+                    syncUdfpsAxes();
                     mInputSyncDropped = false;
                 }
                 continue;
             }
             if (mInputSyncDropped) {
+                continue;
+            }
+
+            if (mEventCode == KEY_PAUSE_RECORD) {
+                if (processUdfpsEvent(event, gestureDetected ? nullptr : trigger)) {
+                    gestureDetected = true;
+                }
                 continue;
             }
 
@@ -312,6 +357,9 @@ bool TapSensor::readInputEvents() {
         }
     }
 
+    if (gestureDetected && trigger && mEventCode != KEY_PAUSE_RECORD) {
+        trigger->u.data[0] = 1.0f;
+    }
     return gestureDetected;
 }
 
@@ -367,14 +415,14 @@ void TapSensor::run() {
             reopenInputDevice();
             continue;
         }
-        if (!(fds[1].revents & POLLIN) || !readInputEvents()) {
+        if (!(fds[1].revents & POLLIN)) {
             continue;
         }
 
+        Event event = {};
         {
             std::lock_guard<std::mutex> lock(mStateMutex);
-            if (!mEnabled || mMode != OperationMode::NORMAL) {
-                resetFodTap();
+            if (!mEnabled || mMode != OperationMode::NORMAL || !readInputEvents(&event)) {
                 continue;
             }
             if (!updateGestureEnabled(false)) {
@@ -385,11 +433,9 @@ void TapSensor::run() {
             resetFodTap();
         }
 
-        Event event = {};
         event.sensorHandle = mSensorInfo.sensorHandle;
         event.sensorType = mSensorInfo.type;
         event.timestamp = ::android::elapsedRealtimeNano();
-        event.u.data[0] = 1.0f;
         mCallback->postEvents({event}, true);
     }
 }

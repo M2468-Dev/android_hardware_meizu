@@ -29,6 +29,9 @@ cc_library_shared {
         "-Wextra",
         "-Werror",
         "-DLOG_TAG=\"sensors.meizu\"",
-    ],
+    ] + select(soong_config_variable("meizu_sensors", "m2468_udfps"), {
+        true: ["-DMEIZU_M2468_UDFPS"],
+        default: [],
+    }),
     vendor: true,
 }
