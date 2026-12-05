@@ -29,23 +29,27 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import org.meizu.awlight.AwLightApplication;
+import org.meizu.awlight.AwLightSettingsActivity;
 import org.meizu.awlight.R;
 import org.meizu.awlight.manager.AwLightController;
 
-public final class RingNotificationAppsFragment extends SettingsBasePreferenceFragment {
+public final class RingAppsFragment extends SettingsBasePreferenceFragment {
     private final ExecutorService mLoader = Executors.newSingleThreadExecutor();
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final Map<String, SwitchPreferenceCompat> mApps = new LinkedHashMap<>();
     private final AwLightController.Observer mObserver = this::render;
     private AwLightController mController;
+    private boolean mMusic;
     private SwitchPreferenceCompat mSelectAll;
     private PreferenceCategory mAllowed;
     private PreferenceCategory mBlocked;
-    private Set<String> mShownBlocked;
+    private Set<String> mShownPackages;
     private boolean mDestroyed;
 
     @Override
     public void onCreatePreferences(Bundle state, String rootKey) {
+        mMusic = "music_apps".equals(
+                requireArguments().getString(AwLightSettingsActivity.EXTRA_FEATURE));
         mController = AwLightApplication.controller(requireContext());
         PreferenceScreen screen = getPreferenceManager().createPreferenceScreen(requireContext());
         setPreferenceScreen(screen);
@@ -58,7 +62,7 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
         mSelectAll.setOnPreferenceChangeListener((row, value) -> {
             if (!(value instanceof Boolean) || mApps.isEmpty()
                     || !mController.getSnapshot().canEdit) return false;
-            mController.setNotificationPackagesAllowed(Set.copyOf(mApps.keySet()), (Boolean) value);
+            setPackagesAllowed(mApps.keySet(), (Boolean) value);
             return true;
         });
         screen.addPreference(mSelectAll);
@@ -68,7 +72,7 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
         screen.addPreference(loading);
         Context context = requireContext().getApplicationContext();
         mLoader.execute(() -> {
-            List<AppEntry> entries = loadApplications(context);
+            List<AppEntry> entries = loadApplications(context, mMusic);
             mMain.post(() -> {
                 if (mDestroyed || !isAdded()) return;
                 showApplications(entries);
@@ -76,13 +80,13 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
         });
     }
 
-    private static List<AppEntry> loadApplications(Context context) {
+    private static List<AppEntry> loadApplications(Context context, boolean includeDisabled) {
         PackageManager packages = context.getPackageManager();
         List<AppEntry> entries = new ArrayList<>();
         try {
             for (ApplicationInfo info : packages.getInstalledApplications(0)) {
                 if (Thread.currentThread().isInterrupted()) return entries;
-                if (!info.enabled || info.isResourceOverlay()) continue;
+                if ((!info.enabled && !includeDisabled) || info.isResourceOverlay()) continue;
                 try {
                     entries.add(new AppEntry(info.packageName, info.loadLabel(packages).toString(),
                             info.loadIcon(packages)));
@@ -106,7 +110,7 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
         PreferenceScreen screen = getPreferenceScreen();
         screen.removeAll();
         mApps.clear();
-        mShownBlocked = null;
+        mShownPackages = null;
         screen.addPreference(mSelectAll);
         mAllowed = new PreferenceCategory(requireContext());
         mAllowed.setTitle(R.string.enabled);
@@ -123,7 +127,7 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
             preference.setOrder(mApps.size());
             preference.setOnPreferenceChangeListener((row, value) -> {
                 if (!(value instanceof Boolean)) return false;
-                mController.setNotificationPackageAllowed(entry.packageName, (Boolean) value);
+                setPackagesAllowed(Set.of(entry.packageName), (Boolean) value);
                 return true;
             });
             mApps.put(entry.packageName, preference);
@@ -135,6 +139,11 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
             screen.addPreference(empty);
         }
         render(mController.getSnapshot());
+    }
+
+    private void setPackagesAllowed(Set<String> packages, boolean allowed) {
+        if (mMusic) mController.setMusicPackagesAllowed(packages, allowed);
+        else mController.setNotificationPackagesAllowed(packages, allowed);
     }
 
     @Override
@@ -159,34 +168,33 @@ public final class RingNotificationAppsFragment extends SettingsBasePreferenceFr
 
     private void render(AwLightController.Snapshot state) {
         if (mAllowed == null || mDestroyed || !isAdded()) return;
-        Set<String> blocked = state.preferences.notificationBlockedPackages;
-        if (!blocked.equals(mShownBlocked)) {
-            RecyclerView list = getView() == null ? null : getListView();
-            RecyclerView.LayoutManager layout = list == null ? null : list.getLayoutManager();
-            Parcelable position = mShownBlocked == null || layout == null
-                    ? null : layout.onSaveInstanceState();
-            for (Map.Entry<String, SwitchPreferenceCompat> app : mApps.entrySet()) {
-                PreferenceCategory target = blocked.contains(app.getKey()) ? mBlocked : mAllowed;
-                SwitchPreferenceCompat row = app.getValue();
-                if (row.getParent() == target) continue;
+        Set<String> packages = mMusic ? state.preferences.musicAllowedPackages
+                : state.preferences.notificationBlockedPackages;
+        RecyclerView list = mShownPackages != null && !packages.equals(mShownPackages)
+                && getView() != null ? getListView() : null;
+        RecyclerView.LayoutManager layout = list == null ? null : list.getLayoutManager();
+        Parcelable position = layout == null ? null : layout.onSaveInstanceState();
+        boolean allAllowed = !mApps.isEmpty();
+        for (Map.Entry<String, SwitchPreferenceCompat> app : mApps.entrySet()) {
+            boolean allowed = mMusic ? packages.contains(app.getKey())
+                    : state.preferences.isNotificationPackageAllowed(app.getKey());
+            PreferenceCategory target = allowed ? mAllowed : mBlocked;
+            SwitchPreferenceCompat row = app.getValue();
+            if (row.getParent() != target) {
                 if (row.getParent() != null) row.getParent().removePreference(row);
                 target.addPreference(row);
             }
-            mAllowed.setVisible(mAllowed.getPreferenceCount() != 0);
-            mBlocked.setVisible(mBlocked.getPreferenceCount() != 0);
-            mShownBlocked = blocked;
-            if (position != null) list.post(() -> {
-                if (getView() != null && getListView() == list
-                        && list.getLayoutManager() == layout) layout.onRestoreInstanceState(position);
-            });
-        }
-        boolean allAllowed = !mApps.isEmpty();
-        for (Map.Entry<String, SwitchPreferenceCompat> app : mApps.entrySet()) {
-            boolean allowed = state.preferences.isNotificationPackageAllowed(app.getKey());
-            app.getValue().setChecked(allowed);
-            app.getValue().setEnabled(state.canEdit);
+            row.setChecked(allowed);
+            row.setEnabled(state.canEdit);
             allAllowed &= allowed;
         }
+        mAllowed.setVisible(mAllowed.getPreferenceCount() != 0);
+        mBlocked.setVisible(mBlocked.getPreferenceCount() != 0);
+        mShownPackages = packages;
+        if (position != null) list.post(() -> {
+            if (getView() != null && getListView() == list
+                    && list.getLayoutManager() == layout) layout.onRestoreInstanceState(position);
+        });
         mSelectAll.setChecked(allAllowed);
         mSelectAll.setEnabled(state.canEdit && !mApps.isEmpty());
     }

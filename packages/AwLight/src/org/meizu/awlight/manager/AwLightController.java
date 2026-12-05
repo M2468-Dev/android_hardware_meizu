@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.meizu.awlight.AwLightTileService;
 import org.meizu.awlight.R;
@@ -483,6 +484,7 @@ public final class AwLightController {
             LightPreferences.Loaded loaded = mPreferences.load();
             mValues = loaded.values;
             mPreferencesValid = loaded.valid;
+            mMusic.setAllowedPackages(mValues.musicAllowedPackages);
             Intent battery = mContext.registerReceiver(mReceiver, filter, null, mHandler,
                     Context.RECEIVER_EXPORTED);
             mReady = mPower != null && mUsers != null && mKeyguard != null;
@@ -702,21 +704,23 @@ public final class AwLightController {
         });
     }
 
-    public void setNotificationPackageAllowed(String packageName, boolean allowed) {
-        if (!LightPreferences.isPackageName(packageName)) return;
-        editPreferences(v -> {
-            if (allowed) v.notificationBlockedPackages.remove(packageName);
-            else v.notificationBlockedPackages.add(packageName);
-        });
+    public void setMusicPackagesAllowed(Set<String> packageNames, boolean allowed) {
+        updatePackageSet(packageNames, allowed, v -> v.musicAllowedPackages);
     }
 
     public void setNotificationPackagesAllowed(Set<String> packageNames, boolean allowed) {
+        updatePackageSet(packageNames, !allowed, v -> v.notificationBlockedPackages);
+    }
+
+    private void updatePackageSet(Set<String> packageNames, boolean add,
+            Function<LightPreferences.Values.Builder, Set<String>> packageSet) {
         if (packageNames == null || packageNames.isEmpty()) return;
         Set<String> names = new HashSet<>(packageNames);
         if (names.stream().anyMatch(name -> !LightPreferences.isPackageName(name))) return;
         editPreferences(v -> {
-            if (allowed) v.notificationBlockedPackages.removeAll(names);
-            else v.notificationBlockedPackages.addAll(names);
+            Set<String> packages = packageSet.apply(v);
+            if (add) packages.addAll(names);
+            else packages.removeAll(names);
         });
     }
 
@@ -791,6 +795,7 @@ public final class AwLightController {
             mValues = updated;
             mPreferencesValid = true;
             mLastError = 0;
+            if (mMusic != null) mMusic.setAllowedPackages(updated.musicAllowedPackages);
         } else {
             mValues = LightPreferences.Values.defaults(false);
             mPreferencesValid = false;
@@ -1725,7 +1730,8 @@ public final class AwLightController {
                 + " ringing=" + mRinging + " cameraEvents=" + mCameraEvents + "\n"
                 + "music=" + mValues.musicEnabled + " musicAvailable=" + mMusicAvailable
                 + " musicCapturing=" + mMusicSample.available + " musicActive=" + mMusicSample.active
-                + " musicAmplitude=" + mMusicSample.amplitude + "\n"
+                + " musicAmplitude=" + mMusicSample.amplitude
+                + " allowedMusicApps=" + mValues.musicAllowedPackages.size() + "\n"
                 + "powerSave=" + mPowerSave + " disableInPowerSave=" + mValues.disableInPowerSave
                 + " powerSaveBlocked=" + powerSaveBlocked() + "\n"
                 + "assistant=" + mValues.assistantEnabled

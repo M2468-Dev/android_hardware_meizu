@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.UserHandle;
 
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 final class PlaybackVisualizer {
@@ -37,6 +38,7 @@ final class PlaybackVisualizer {
     private final int mUserId;
     private final Consumer<Sample> mCallback;
     private boolean mEnabled;
+    private Set<String> mAllowedPackages = Set.of();
     private boolean mRegistered;
     private int mSession;
     private int mUid = -1;
@@ -106,6 +108,12 @@ final class PlaybackVisualizer {
         refresh();
     }
 
+    void setAllowedPackages(Set<String> packages) {
+        if (mAllowedPackages.equals(packages)) return;
+        mAllowedPackages = packages;
+        if (mEnabled) refresh();
+    }
+
     void refresh() {
         if (!mEnabled || !isAvailable()) {
             stop();
@@ -152,8 +160,7 @@ final class PlaybackVisualizer {
                 int candidateUid = media ? config.getClientUid() : -1;
                 if (config.isActive() && !config.isMuted() && config.getSessionId() > 0
                         && config.getAudioAttributes().getUsage() == mUsage
-                        && (!media || (candidateUid >= 0
-                                && UserHandle.getUserId(candidateUid) == mUserId))) {
+                        && (!media || isMediaUidAllowed(candidateUid))) {
                     if (config.getSessionId() == mSession && candidateUid == mUid) {
                         session = mSession;
                         uid = candidateUid;
@@ -199,6 +206,22 @@ final class PlaybackVisualizer {
             return mAudio.getMode() == AudioManager.MODE_NORMAL
                     && !mAudio.isStreamMute(AudioManager.STREAM_MUSIC)
                     && mAudio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private boolean isMediaUidAllowed(int uid) {
+        if (uid < 0 || UserHandle.getUserId(uid) != mUserId) return false;
+        if (mAllowedPackages.isEmpty()) return false;
+        try {
+            String[] packages = mContext.getPackageManager().getPackagesForUid(uid);
+            if (packages == null || packages.length == 0) return false;
+            // Playback identifies the UID. Respect every opt-out on a shared UID.
+            for (String name : packages) {
+                if (!mAllowedPackages.contains(name)) return false;
+            }
+            return true;
         } catch (RuntimeException e) {
             return false;
         }

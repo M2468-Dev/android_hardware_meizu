@@ -4,6 +4,8 @@ package org.meizu.awlight.utils;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 
 import org.meizu.awlight.R;
 
@@ -20,6 +22,13 @@ public final class LightPreferences {
         0xff7f00, 0x7f001f, 0x1f3f00, 0x3fffff, 0x7f007f
     };
     public static final int[] MANUAL_EFFECTS = {47, 32, 67};
+    // MusicLightAppSettingsFetcher in Flyme 12 Settings lists these across its two regions.
+    private static final Set<String> DEFAULT_MUSIC_PACKAGES = Set.of(
+            "com.meizu.media.music", "com.tencent.qqmusic", "com.netease.cloudmusic",
+            "com.kugou.android", "com.kugou.android.lite", "cn.kuwo.player",
+            "com.tencent.karaoke", "com.changba", "com.apple.android.music", "com.luna.music",
+            "cmccwm.mobilemusic", "cn.wenyu.bodian", "com.salt.music", "com.spotify.music",
+            "com.tencent.ibg.joox");
 
     public static final class Values {
         public final boolean autoEnabled;
@@ -39,6 +48,7 @@ public final class LightPreferences {
         public final boolean chargingWhenMoved;
         public final boolean volumeEnabled;
         public final boolean musicEnabled;
+        public final Set<String> musicAllowedPackages;
         public final boolean assistantEnabled;
         public final Set<String> notificationBlockedPackages;
         public final boolean callsEnabled;
@@ -63,6 +73,7 @@ public final class LightPreferences {
             chargingWhenMoved = builder.chargingWhenMoved;
             volumeEnabled = builder.volumeEnabled;
             musicEnabled = builder.musicEnabled;
+            musicAllowedPackages = Set.copyOf(builder.musicAllowedPackages);
             assistantEnabled = builder.assistantEnabled;
             notificationBlockedPackages = Collections.unmodifiableSet(
                     new HashSet<>(builder.notificationBlockedPackages));
@@ -103,13 +114,16 @@ public final class LightPreferences {
             public boolean chargingWhenMoved;
             public boolean volumeEnabled;
             public boolean musicEnabled;
+            public final Set<String> musicAllowedPackages;
             public boolean assistantEnabled;
             public Set<String> notificationBlockedPackages = new HashSet<>();
             public boolean callsEnabled;
             public int callColor = 0xffffff;
             public boolean callRhythm;
 
-            public Builder() {}
+            public Builder() {
+                musicAllowedPackages = new HashSet<>(DEFAULT_MUSIC_PACKAGES);
+            }
 
             public Builder(Values values) {
                 Objects.requireNonNull(values);
@@ -130,6 +144,7 @@ public final class LightPreferences {
                 chargingWhenMoved = values.chargingWhenMoved;
                 volumeEnabled = values.volumeEnabled;
                 musicEnabled = values.musicEnabled;
+                musicAllowedPackages = new HashSet<>(values.musicAllowedPackages);
                 assistantEnabled = values.assistantEnabled;
                 notificationBlockedPackages = new HashSet<>(values.notificationBlockedPackages);
                 callsEnabled = values.callsEnabled;
@@ -143,7 +158,8 @@ public final class LightPreferences {
                         || !isColor(manualColor) || !isBrightness(manualBrightness)
                         || !isBrightness(autoBrightness) || !isMinuteOfDay(scheduleStartMinute)
                         || !isMinuteOfDay(scheduleEndMinute)
-                        || !validPackages(notificationBlockedPackages)) {
+                        || !validPackages(notificationBlockedPackages)
+                        || !validPackages(musicAllowedPackages)) {
                     throw new IllegalArgumentException("Invalid light preferences");
                 }
                 return new Values(this);
@@ -168,6 +184,7 @@ public final class LightPreferences {
                     && chargingWhenMoved == value.chargingWhenMoved
                     && volumeEnabled == value.volumeEnabled
                     && musicEnabled == value.musicEnabled
+                    && musicAllowedPackages.equals(value.musicAllowedPackages)
                     && assistantEnabled == value.assistantEnabled
                     && notificationBlockedPackages.equals(value.notificationBlockedPackages)
                     && callsEnabled == value.callsEnabled && callColor == value.callColor
@@ -180,8 +197,8 @@ public final class LightPreferences {
                     reverseChargingEnabled, notificationsEnabled,
                     notificationColor, manualEffect, manualColor, manualBrightness, autoBrightness,
                     scheduleEnabled, scheduleStartMinute, scheduleEndMinute, chargingWhenMoved,
-                    volumeEnabled, musicEnabled, assistantEnabled, notificationBlockedPackages, callsEnabled,
-                    callColor, callRhythm);
+                    volumeEnabled, musicEnabled, musicAllowedPackages, assistantEnabled,
+                    notificationBlockedPackages, callsEnabled, callColor, callRhythm);
         }
     }
 
@@ -214,6 +231,8 @@ public final class LightPreferences {
     private static final String CHARGING_WHEN_MOVED = "charging_when_moved";
     private static final String VOLUME = "volume_enabled";
     private static final String MUSIC = "music_enabled";
+    private static final String MUSIC_BLOCKED_PACKAGES = "music_blocked_packages";
+    private static final String MUSIC_ALLOWED_PACKAGES = "music_allowed_packages";
     private static final String ASSISTANT = "assistant_enabled";
     private static final String NOTIFICATION_BLOCKED_PACKAGES = "notification_blocked_packages";
     private static final String CALLS = "calls_enabled";
@@ -229,12 +248,18 @@ public final class LightPreferences {
         try {
             File path = mStorage.getSharedPreferencesPath(NAME);
             boolean existed = path.exists() || new File(path.getPath() + ".bak").exists();
-            Loaded loaded = decode(preferences().getAll(), existed);
+            Map<String, ?> data = preferences().getAll();
+            Loaded loaded = decode(data, existed);
+            if (!loaded.valid) return loaded;
             if (loaded.values.manualEffect == 67
                     && !mStorage.getResources().getBoolean(R.bool.config_segmented_ring)) {
                 Values.Builder builder = loaded.values.buildUpon();
                 builder.manualEffect = 32;
-                return new Loaded(builder.build(), loaded.valid);
+                loaded = new Loaded(builder.build(), true);
+            }
+            // Freeze the v10 selection before another install can change its interpretation.
+            if (Integer.valueOf(10).equals(data.get(VERSION)) && !save(loaded.values)) {
+                return invalid();
             }
             return loaded;
         } catch (RuntimeException error) {
@@ -242,15 +267,14 @@ public final class LightPreferences {
         }
     }
 
-    static Loaded decode(Map<String, ?> data, boolean existed) {
+    private Loaded decode(Map<String, ?> data, boolean existed) {
         if (data == null) return invalid();
         if (!existed && data.isEmpty()) return new Loaded(Values.defaults(true), true);
         if (!(data.get(VERSION) instanceof Integer)) return invalid();
         int version = (Integer) data.get(VERSION);
-        if ((version < 1 || version > 9)
+        if ((version < 1 || version > 11)
                 || data.size() != (version == 1 ? 8 : version == 2 ? 9 : version == 3 ? 15
-                        : version == 4 ? 18 : version == 5 ? 19 : version == 6 ? 20
-                        : version == 7 ? 21 : version == 8 ? 22 : 23)
+                        : version >= 10 ? 24 : version + 14)
                 || !(data.get(AUTO) instanceof Boolean)
                 || (version >= 8 && !(data.get(DISABLE_IN_POWER_SAVE) instanceof Boolean))
                 || (version >= 9 && !(data.get(DISABLE_WHEN_FACE_UP) instanceof Boolean))
@@ -268,8 +292,7 @@ public final class LightPreferences {
                         || !(data.get(SCHEDULE_START) instanceof Integer)
                         || !(data.get(SCHEDULE_END) instanceof Integer)
                         || !(data.get(CHARGING_WHEN_MOVED) instanceof Boolean)
-                        || !(data.get(VOLUME) instanceof Boolean)
-                        || !(data.get(NOTIFICATION_BLOCKED_PACKAGES) instanceof Set<?>)))
+                        || !(data.get(VOLUME) instanceof Boolean)))
                 || (version >= 4 && (!(data.get(CALLS) instanceof Boolean)
                         || !(data.get(CALL_COLOR) instanceof Integer)
                         || !(data.get(CALL_RHYTHM) instanceof Boolean)))) {
@@ -294,11 +317,9 @@ public final class LightPreferences {
             builder.scheduleEndMinute = (Integer) data.get(SCHEDULE_END);
             builder.chargingWhenMoved = (Boolean) data.get(CHARGING_WHEN_MOVED);
             builder.volumeEnabled = (Boolean) data.get(VOLUME);
-            for (Object entry : (Set<?>) data.get(NOTIFICATION_BLOCKED_PACKAGES)) {
-                if (!(entry instanceof String packageName) || !isPackageName(packageName)) {
-                    return invalid();
-                }
-                builder.notificationBlockedPackages.add(packageName);
+            if (!readPackages(data.get(NOTIFICATION_BLOCKED_PACKAGES),
+                    builder.notificationBlockedPackages)) {
+                return invalid();
             }
         }
         if (version >= 4) {
@@ -308,6 +329,27 @@ public final class LightPreferences {
         }
         if (version >= 6) builder.musicEnabled = (Boolean) data.get(MUSIC);
         if (version >= 7) builder.assistantEnabled = (Boolean) data.get(ASSISTANT);
+        if (version == 10) {
+            if (!(data.get(MUSIC_BLOCKED_PACKAGES) instanceof Set<?> blocked)
+                    || !validPackages(blocked)) return invalid();
+            if (!blocked.isEmpty()) {
+                // v10 stored opt-outs only. Keep the effective choices of installed apps.
+                PackageManager pm = mStorage.getPackageManager();
+                int flags = PackageManager.MATCH_DIRECT_BOOT_AWARE
+                        | PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
+                for (ApplicationInfo app : pm.getInstalledApplications(flags)) {
+                    if (!app.isResourceOverlay() && isPackageName(app.packageName)) {
+                        builder.musicAllowedPackages.add(app.packageName);
+                    }
+                }
+                builder.musicAllowedPackages.removeAll(blocked);
+            }
+        } else if (version == 11) {
+            builder.musicAllowedPackages.clear();
+            if (!readPackages(data.get(MUSIC_ALLOWED_PACKAGES), builder.musicAllowedPackages)) {
+                return invalid();
+            }
+        }
         try {
             return new Loaded(builder.build(), true);
         } catch (IllegalArgumentException error) {
@@ -318,7 +360,7 @@ public final class LightPreferences {
     public boolean save(Values values) {
         if (values == null) return false;
         try {
-            return preferences().edit().clear().putInt(VERSION, 9)
+            return preferences().edit().clear().putInt(VERSION, 11)
                     .putBoolean(AUTO, values.autoEnabled)
                     .putBoolean(DISABLE_IN_POWER_SAVE, values.disableInPowerSave)
                     .putBoolean(DISABLE_WHEN_FACE_UP, values.disableWhenFaceUp)
@@ -336,6 +378,7 @@ public final class LightPreferences {
                     .putBoolean(CHARGING_WHEN_MOVED, values.chargingWhenMoved)
                     .putBoolean(VOLUME, values.volumeEnabled)
                     .putBoolean(MUSIC, values.musicEnabled)
+                    .putStringSet(MUSIC_ALLOWED_PACKAGES, values.musicAllowedPackages)
                     .putBoolean(ASSISTANT, values.assistantEnabled)
                     .putBoolean(CALLS, values.callsEnabled)
                     .putInt(CALL_COLOR, values.callColor)
@@ -359,6 +402,15 @@ public final class LightPreferences {
         if (packages == null) return false;
         for (Object entry : packages) {
             if (!(entry instanceof String packageName) || !isPackageName(packageName)) return false;
+        }
+        return true;
+    }
+
+    private static boolean readPackages(Object stored, Set<String> result) {
+        if (!(stored instanceof Set<?> packages)) return false;
+        for (Object entry : packages) {
+            if (!(entry instanceof String packageName)) return false;
+            result.add(packageName);
         }
         return true;
     }

@@ -130,12 +130,16 @@ public final class RingEffectSettingsFragment extends SettingsBasePreferenceFrag
                 return true;
             });
             screen.addPreference(mAccess);
+        }
+        if (mNotifications || mMusic) {
+            String appsFeature = mMusic ? "music_apps" : "notification_apps";
             mApps = new Preference(requireContext());
-            configure(mApps, "notification_apps", R.string.supported_applications);
+            configure(mApps, appsFeature, R.string.supported_applications);
             mApps.setIntent(new Intent(requireContext(), AwLightSettingsActivity.class)
-                    .putExtra(AwLightSettingsActivity.EXTRA_FEATURE, "notification_apps"));
+                    .putExtra(AwLightSettingsActivity.EXTRA_FEATURE, appsFeature));
             screen.addPreference(mApps);
-
+        }
+        if (mNotifications) {
             PreferenceCategory colors = new PreferenceCategory(requireContext());
             colors.setTitle(R.string.light_color);
             screen.addPreference(colors);
@@ -203,8 +207,11 @@ public final class RingEffectSettingsFragment extends SettingsBasePreferenceFrag
             mAlways.setEnabled(state.canEdit && preferences.chargingEnabled);
             mWhenMoved.setEnabled(state.canEdit && preferences.chargingEnabled && state.motionSupported);
         }
+        if (mApps != null) {
+            mApps.setEnabled(state.canEdit && (mMusic ? preferences.musicEnabled
+                    : preferences.notificationsEnabled));
+        }
         if (mNotifications) {
-            mApps.setEnabled(state.canEdit && preferences.notificationsEnabled);
             mColor.setValue(preferences.notificationColor);
             mColor.setEnabled(state.canEdit && preferences.notificationsEnabled);
             NotificationManager manager = requireContext().getSystemService(NotificationManager.class);

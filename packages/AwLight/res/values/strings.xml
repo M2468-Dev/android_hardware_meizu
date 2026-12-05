@@ -17,7 +17,7 @@
     <string name="volume_adjust_light_effect">Volume Adjustment Light Effect</string>
     <string name="volume_adjust_light_effect_tip">Light effect displays volume adjustment progress</string>
     <string name="music_light_effect">Music Light Effect</string>
-    <string name="music_light_effect_tip">Light effect synchronizes with the rhythm of music while playing</string>
+    <string name="music_light_effect_tip">The light follows the rhythm of media played by the selected apps</string>
     <string name="assistant_light_effect">Assistant Light Effect</string>
     <string name="assistant_light_effect_tip">Light effect displays when using the assistant</string>
     <string name="charging_light_effect_display">Charging Light Effect Display</string>

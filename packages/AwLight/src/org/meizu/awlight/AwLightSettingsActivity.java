@@ -11,9 +11,9 @@ import androidx.fragment.app.Fragment;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
-import org.meizu.awlight.settings.RingEffectSettingsFragment;
+import org.meizu.awlight.settings.RingAppsFragment;
 import org.meizu.awlight.settings.RingCallSettingsFragment;
-import org.meizu.awlight.settings.RingNotificationAppsFragment;
+import org.meizu.awlight.settings.RingEffectSettingsFragment;
 import org.meizu.awlight.settings.RingScheduleSettingsFragment;
 import org.meizu.awlight.settings.RingSettingsFragment;
 
@@ -42,7 +42,8 @@ public final class AwLightSettingsActivity extends CollapsingToolbarBaseActivity
         String feature = getIntent().getStringExtra(EXTRA_FEATURE);
         if (feature != null && !"charging".equals(feature) && !"notifications".equals(feature)
                 && !"volume".equals(feature) && !"schedule".equals(feature)
-                && !"notification_apps".equals(feature) && !"calls".equals(feature)
+                && !"notification_apps".equals(feature) && !"music_apps".equals(feature)
+                && !"calls".equals(feature)
                 && !"music".equals(feature) && !"assistant".equals(feature)) {
             finish();
             return;
@@ -52,8 +53,9 @@ public final class AwLightSettingsActivity extends CollapsingToolbarBaseActivity
             if (feature == null) fragment = new RingSettingsFragment();
             else if ("calls".equals(feature)) fragment = new RingCallSettingsFragment();
             else if ("schedule".equals(feature)) fragment = new RingScheduleSettingsFragment();
-            else if ("notification_apps".equals(feature)) fragment = new RingNotificationAppsFragment();
-            else fragment = new RingEffectSettingsFragment();
+            else if ("notification_apps".equals(feature) || "music_apps".equals(feature)) {
+                fragment = new RingAppsFragment();
+            } else fragment = new RingEffectSettingsFragment();
             if (feature != null) {
                 Bundle arguments = new Bundle();
                 arguments.putString(EXTRA_FEATURE, feature);
