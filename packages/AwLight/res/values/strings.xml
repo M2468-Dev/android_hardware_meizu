@@ -33,8 +33,10 @@
     <string name="start_time">Start Time</string>
     <string name="end_time">End Time</string>
     <string name="supported_applications">Supported Applications</string>
+    <string name="search_apps">Search apps</string>
     <string name="select_all">Select all</string>
     <string name="no_applications">No apps</string>
+    <string name="no_matching_applications">No matching apps</string>
     <string name="enabled">Enabled</string>
     <string name="disabled">Disabled</string>
     <string name="light_color">Light Color</string>
