@@ -24,6 +24,7 @@ using ::android::hardware::sensors::V2_0::implementation::ScopedWakelock;
 namespace {
 
 constexpr char kDoubleTapPath[] = "/sys/devices/platform/main_touch.0/gesture/double_en";
+constexpr char kSingleTapPath[] = "/sys/devices/platform/main_touch.0/gesture/single_en";
 
 }  // namespace
 
@@ -33,6 +34,12 @@ SensorsSubHal::SensorsSubHal() {
                 1, std::make_unique<TapSensor>(1, this, "Meizu Double Tap Sensor",
                                                "org.lineageos.sensor.double_tap", kDoubleTapPath,
                                                std::make_unique<DoubleTap>()));
+    }
+    if (property_get_bool("ro.vendor.sensors.meizu.single_tap", false)) {
+        mSensors.emplace(
+                3, std::make_unique<TapSensor>(3, this, "Meizu Single Tap Sensor",
+                                               "org.lineageos.sensor.single_tap", kSingleTapPath,
+                                               std::make_unique<SingleTap>()));
     }
 }
 

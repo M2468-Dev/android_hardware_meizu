@@ -53,4 +53,14 @@ class DoubleTap final : public Gesture {
     int64_t mLastTap = -1;
 };
 
+class SingleTap final : public Gesture {
+  public:
+    bool process(const input_event& event, float* data) override {
+        if (event.type != EV_KEY || event.code != KEY_STOP_RECORD || event.value != 1) return false;
+        // main_touch omits coordinates. SystemUI uses -1 for an unknown position.
+        data[0] = data[1] = -1;
+        return true;
+    }
+};
+
 }  // namespace android::hardware::sensors::V2_1::subhal::implementation
