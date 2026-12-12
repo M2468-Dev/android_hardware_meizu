@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:title="@string/ambient_display_title">
+
+    <com.android.settingslib.widget.TopIntroPreference
+        android:key="doze_top_intro"
+        android:title="@string/ambient_display_enable_summary" />
+
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:key="doze_enable"
+        android:title="@string/ambient_display_enable_title"
+        android:persistent="false" />
+
+    <SwitchPreferenceCompat
+        android:key="always_on_display"
+        android:dependency="doze_enable"
+        android:title="@string/ambient_display_always_on_title"
+        android:summary="@string/ambient_display_always_on_summary"
+        android:persistent="false" />
+
+</PreferenceScreen>
