@@ -34,6 +34,24 @@
                 android:value="category_other" />
             <meta-data android:name="com.android.settings.title" android:resource="@string/app_name" />
         </activity>
+        <activity android:name=".AwLightPanelActivity" android:exported="true"
+            android:label="@string/app_name" android:theme="@style/Theme.AwLight.Panel"
+            android:excludeFromRecents="true" android:launchMode="singleTop"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <service android:name=".AwLightTileService" android:exported="true"
+            android:label="@string/app_name" android:icon="@drawable/ic_light_ring"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />

@@ -39,6 +39,7 @@ import android.service.notification.StatusBarNotification
 import android.system.OsConstants
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.roundToInt
+import org.meizu.awlight.AwLightTileService
 import org.meizu.awlight.R
 import org.meizu.awlight.utils.LightPreferences
 import org.meizu.awlight.utils.LightPreferences.Values
@@ -504,6 +505,7 @@ class AwLightController(private val context: Context) {
     private fun notifyObservers() {
         val current = snapshot
         observers.forEach { it.onStateChanged(current) }
+        AwLightTileService.requestUpdate(context)
     }
 
     fun setAutoEnabled(enabled: Boolean) = editPreferences { autoEnabled = enabled }
