@@ -5,6 +5,7 @@
  */
 
 #include "SensorsSubHal.h"
+#include "Udfps.h"
 
 #include <android/hardware/sensors/2.1/types.h>
 #include <cutils/properties.h>
@@ -40,6 +41,13 @@ SensorsSubHal::SensorsSubHal() {
                 3, std::make_unique<TapSensor>(3, this, "Meizu Single Tap Sensor",
                                                "org.lineageos.sensor.single_tap", kSingleTapPath,
                                                std::make_unique<SingleTap>()));
+    }
+    if (property_get_bool("ro.vendor.sensors.meizu.udfps", false)) {
+        // The fingerprint HAL owns fod_en. Goodix reports tenths of a display pixel.
+        const int scale = property_get_int32("ro.vendor.sensors.meizu.udfps.units_per_pixel", 10);
+        mSensors.emplace(2, std::make_unique<TapSensor>(2, this, "Meizu UDFPS Press Sensor",
+                                                        "org.lineageos.sensor.udfps", "",
+                                                        std::make_unique<Udfps>(scale)));
     }
 }
 

@@ -103,8 +103,6 @@ TapSensor::TapSensor(int32_t sensorHandle, ISensorsEventCallback* callback, cons
     mSensorInfo.version = 1;
     mSensorInfo.type = static_cast<SensorType>(kSensorType + sensorHandle);
     mSensorInfo.typeAsString = type;
-    mSensorInfo.maxRange = 1;
-    mSensorInfo.resolution = 1;
     mSensorInfo.minDelay = -1;
     mSensorInfo.flags = static_cast<uint32_t>(SensorFlagBits::ONE_SHOT_MODE) |
                         static_cast<uint32_t>(SensorFlagBits::WAKE_UP);
@@ -115,6 +113,8 @@ TapSensor::TapSensor(int32_t sensorHandle, ISensorsEventCallback* callback, cons
     }
 
     mInputFd = openInputDevice();
+    mSensorInfo.maxRange = mGesture->maxRange();
+    mSensorInfo.resolution = mGesture->resolution();
     mThread = std::thread(&TapSensor::run, this);
 }
 
@@ -148,7 +148,10 @@ Result TapSensor::activate(bool enable) {
     if (mEnabled == enable && !mDisablePending) {
         return Result::OK;
     }
-    if (enable) readInputEvents();
+    if (enable) {
+        readInputEvents();
+        mGesture->sync(mInputFd);
+    }
     mGesture->reset();
     if (!updateGestureEnabled(enable)) return Result::INVALID_OPERATION;
     mEnabled = enable;
@@ -199,7 +202,10 @@ void TapSensor::readInputEvents(Event* trigger) {
                 mGesture->reset();
                 mInputSyncDropped = true;
             } else if (mInputSyncDropped) {
-                if (event.type == EV_SYN && event.code == SYN_REPORT) mInputSyncDropped = false;
+                if (event.type == EV_SYN && event.code == SYN_REPORT) {
+                    mGesture->sync(mInputFd);
+                    mInputSyncDropped = false;
+                }
             } else if (trigger && mGesture->process(event, &trigger->u.data[0])) {
                 trigger->sensorHandle = mSensorInfo.sensorHandle;
                 trigger->sensorType = mSensorInfo.type;
@@ -216,6 +222,7 @@ void TapSensor::run() {
         const bool active = mEnabled && mMode == OperationMode::NORMAL;
         if (active && mInputFd < 0) {
             mInputFd = openInputDevice();
+            mGesture->sync(mInputFd);
             mGesture->reset();
             mInputSyncDropped = false;
         }

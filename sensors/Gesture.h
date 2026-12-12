@@ -14,6 +14,9 @@ class Gesture {
   public:
     virtual ~Gesture() = default;
     virtual void reset() {}
+    virtual void sync(int /* fd */) {}
+    virtual float resolution() const { return 1; }
+    virtual float maxRange() const { return 1; }
     virtual bool process(const input_event& event, float* data) = 0;
 };
 
