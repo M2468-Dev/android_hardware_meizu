@@ -1,0 +1,48 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+android_app {
+    name: "AwLight",
+    srcs: ["src/**/*.kt"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    static_libs: [
+        "vendor.meizu.hardware.aw_light-V1-java",
+        "com.google.android.material_material",
+        "SettingsLib",
+        "androidx.preference_preference",
+        "androidx-constraintlayout_constraintlayout",
+        "lottie",
+    ],
+    asset_dirs: ["assets"] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["assets-aw2016"],
+        default: ["assets-aw20072"],
+    }),
+    resource_dirs: ["res"] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["res-aw2016"],
+        default: ["res-aw20072"],
+    }),
+    required: [
+        "android.hardware.light-service.meizu",
+        "whitelist_org.meizu.awlight.xml",
+        "privapp-permissions-org.meizu.awlight.xml",
+    ],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-org.meizu.awlight.xml",
+    src: "permissions/privapp-permissions-org.meizu.awlight.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}
+
+prebuilt_etc {
+    name: "whitelist_org.meizu.awlight.xml",
+    src: "permissions/whitelist_org.meizu.awlight.xml",
+    sub_dir: "sysconfig",
+    system_ext_specific: true,
+}

@@ -1,0 +1,8 @@
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <bool name="config_segmented_ring">false</bool>
+    <string name="charging_light_effect_tip">The light shows charging status</string>
+</resources>
