@@ -6,6 +6,7 @@
 cc_binary {
     name: "android.hardware.light-service.meizu",
     vendor: true,
+    required: ["aw_light_effects"],
     relative_install_path: "hw",
     init_rc: ["android.hardware.light-service.meizu.rc"],
     vintf_fragments: ["android.hardware.light-service.meizu.xml"],
@@ -18,10 +19,14 @@ cc_binary {
         "Lights.cpp",
         "service.cpp",
     ],
+    static_libs: ["libaw_light"],
     shared_libs: [
         "android.hardware.light-V2-ndk",
         "libbase",
         "libbinder_ndk",
         "liblog",
+        "libjsoncpp",
+        "android.system.suspend-V1-ndk",
+        "vendor.meizu.hardware.aw_light-V1-ndk",
     ],
 }

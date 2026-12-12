@@ -1,0 +1,41 @@
+//
+// SPDX-FileCopyrightText: The LineageOS Project
+// SPDX-License-Identifier: Apache-2.0
+//
+
+prebuilt_etc {
+    name: "aw_light_effects",
+    vendor: true,
+    src: "config/aw20072.json",
+    filename: "effects.json",
+    relative_install_path: "meizu-lights",
+}
+
+cc_library_static {
+    name: "libaw_light",
+    vendor: true,
+    srcs: [
+        "AwLight.cpp",
+        "Controller.cpp",
+        "AwLightService.cpp",
+        "Aw20072.cpp",
+    ],
+    export_include_dirs: ["."],
+    shared_libs: [
+        "libjsoncpp",
+        "libbase",
+        "libbinder_ndk",
+        "android.system.suspend-V1-ndk",
+        "vendor.meizu.hardware.aw_light-V1-ndk",
+    ],
+    export_shared_lib_headers: [
+        "libbinder_ndk",
+        "vendor.meizu.hardware.aw_light-V1-ndk",
+    ],
+    cpp_std: "c++20",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
