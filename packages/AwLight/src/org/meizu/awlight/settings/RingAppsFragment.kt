@@ -6,10 +6,17 @@
 package org.meizu.awlight.settings
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.SearchView
+import android.widget.TextView
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
@@ -31,10 +38,13 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
     private lateinit var selectAll: SwitchPreferenceCompat
     private lateinit var allowed: PreferenceCategory
     private lateinit var blocked: PreferenceCategory
+    private lateinit var empty: Preference
     private var shownPackages: Set<String>? = null
     private var destroyed = false
+    private var searchQuery = ""
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        searchQuery = savedInstanceState?.getString(STATE_SEARCH_QUERY).orEmpty()
         music = requireArguments().getString(AwLightSettingsActivity.EXTRA_FEATURE) == "music_apps"
         val context = requireContext()
         controller = AwLightApplication.controller(context)
@@ -66,13 +76,58 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
         }
     }
 
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
+        val content = inflater.inflate(R.layout.supported_applications, container, false)
+        val listContainer = content.requireViewById<ViewGroup>(R.id.apps_list_container)
+        listContainer.addView(super.onCreateView(inflater, listContainer, savedInstanceState))
+        return content
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val search = view.requireViewById<SearchView>(R.id.search_apps)
+        search.requireViewById<TextView>(com.android.internal.R.id.search_src_text).textSize = 16f
+        search.setQuery(searchQuery, false)
+        search.setOnQueryTextListener(
+            object : SearchView.OnQueryTextListener {
+                override fun onQueryTextSubmit(query: String) = false
+
+                override fun onQueryTextChange(query: String): Boolean {
+                    if (searchQuery != query) {
+                        searchQuery = query
+                        render(controller.snapshot)
+                    }
+                    return true
+                }
+            }
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SEARCH_QUERY, searchQuery)
+    }
+
     private fun loadApplications(context: Context, includeDisabled: Boolean): List<AppEntry> {
         val packages = context.packageManager
         val entries = mutableListOf<AppEntry>()
         try {
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val launcherPackages = mutableSetOf<String>()
+            for (activity in packages.queryIntentActivities(launcher, 0)) {
+                if (activity.activityInfo.exported)
+                    launcherPackages.add(activity.activityInfo.packageName)
+            }
+            val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
             for (info in packages.getInstalledApplications(0)) {
                 if (Thread.currentThread().isInterrupted) return entries
                 if ((!info.enabled && !includeDisabled) || info.isResourceOverlay) continue
+                if (info.flags and systemFlags != 0 && info.packageName !in launcherPackages)
+                    continue
                 try {
                     entries.add(
                         AppEntry(
@@ -122,14 +177,15 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
                     }
                 }
         }
-        if (entries.isEmpty()) {
-            screen.addPreference(
-                Preference(context).apply {
-                    setTitle(R.string.no_applications)
-                    isSelectable = false
-                }
-            )
-        }
+        empty =
+            Preference(context).apply {
+                setTitle(
+                    if (entries.isEmpty()) R.string.no_applications
+                    else R.string.no_matching_applications
+                )
+                isSelectable = false
+            }
+        screen.addPreference(empty)
         render(controller.snapshot)
     }
 
@@ -156,7 +212,10 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
     }
 
     private fun render(state: AwLightController.Snapshot) {
-        if (!::allowed.isInitialized || destroyed || !isAdded) return
+        if (destroyed || !isAdded) return
+        val query = searchQuery.trim { it <= ' ' }.lowercase()
+        selectAll.isVisible = query.isEmpty()
+        if (!::allowed.isInitialized) return
         val packages =
             if (music) state.preferences.musicAllowedPackages
             else state.preferences.notificationBlockedPackages
@@ -166,6 +225,8 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
         val layout = list?.layoutManager
         val position = layout?.onSaveInstanceState()
         var allAllowed = apps.isNotEmpty()
+        var showAllowed = false
+        var showBlocked = false
         for ((packageName, row) in apps) {
             val isAllowed =
                 if (music) packageName in packages
@@ -177,10 +238,18 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
             }
             row.isChecked = isAllowed
             row.isEnabled = state.canEdit
+            val matches =
+                query.isEmpty() ||
+                    query in row.title.toString().lowercase() ||
+                    query in packageName.lowercase()
+            row.isVisible = matches
+            if (matches && isAllowed) showAllowed = true
+            if (matches && !isAllowed) showBlocked = true
             allAllowed = allAllowed && isAllowed
         }
-        allowed.isVisible = allowed.preferenceCount != 0
-        blocked.isVisible = blocked.preferenceCount != 0
+        allowed.isVisible = showAllowed
+        blocked.isVisible = showBlocked
+        empty.isVisible = !showAllowed && !showBlocked
         shownPackages = packages
         if (position != null) {
             list.post {
@@ -194,4 +263,8 @@ class RingAppsFragment : SettingsBasePreferenceFragment() {
     }
 
     private class AppEntry(val packageName: String, val label: String, val icon: Drawable)
+
+    private companion object {
+        const val STATE_SEARCH_QUERY = "search_query"
+    }
 }
