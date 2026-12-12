@@ -6,7 +6,10 @@
 prebuilt_etc {
     name: "aw_light_effects",
     vendor: true,
-    src: "config/aw20072.json",
+    src: select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: "config/aw2016.json",
+        default: "config/aw20072.json",
+    }),
     filename: "effects.json",
     relative_install_path: "meizu-lights",
 }
@@ -18,8 +21,10 @@ cc_library_static {
         "AwLight.cpp",
         "Controller.cpp",
         "AwLightService.cpp",
-        "Aw20072.cpp",
-    ],
+    ] + select(soong_config_variable("meizu_awlight", "aw2016"), {
+        true: ["Aw2016.cpp"],
+        default: ["Aw20072.cpp"],
+    }),
     export_include_dirs: ["."],
     shared_libs: [
         "libjsoncpp",

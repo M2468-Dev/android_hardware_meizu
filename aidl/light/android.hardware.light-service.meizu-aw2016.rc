@@ -1,0 +1,6 @@
+service vendor.light-default /vendor/bin/hw/android.hardware.light-service.meizu
+    class hal
+    user system
+    group system
+    shutdown critical
+    onrestart write /sys/class/leds/rgb_led/effect 0
